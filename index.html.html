@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Ciclo 4 Tempos e Ordem de Ignição</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            925: '#0b1120',
+                            950: '#060a14',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos customizados para sliders e scrollbars no tema automotivo escuro */
+        body {
+            background-color: #060a14;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #1e293b;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #0f172a;
+            margin-top: -6px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .phase-intake { background-color: #3b82f6; }
+        .phase-compression { background-color: #f59e0b; }
+        .phase-power { background-color: #ef4444; }
+        .phase-exhaust { background-color: #64748b; }
+
+        /* Scrollbar discreta para a tabela em telas menores */
+        ::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+
+    <!-- Container Principal -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+        <!-- Cabeçalho -->
+        <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-800 pb-4">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-lg shadow-sky-500/20">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                        </svg>
+                    </span>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                        Visualizador de Ciclo <span class="text-sky-400">4 Tempos</span>
+                    </h1>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                    Simulação cinemática de 720° do virabrequim, ordem de ignição e análise de sobreposição de combustão.
+                </p>
+            </div>
+
+            <!-- Legenda Rápida das Fases -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-medium bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.7)]"></span>
+                    <span class="text-slate-200">Admissão</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)]"></span>
+                    <span class="text-slate-200">Compressão</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+                    <span class="text-slate-200">Combustão</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3 h-3 rounded-full bg-slate-500"></span>
+                    <span class="text-slate-200">Escape</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Painel de Controles Superiores -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+            <!-- Linha 1: Cilindros, Presets e Ordem de Ignição -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <!-- Adicionar / Remover Cilindros -->
+                <div class="lg:col-span-3 flex items-center justify-between lg:justify-start gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cilindros</span>
+                    <div class="flex items-center gap-2">
+                        <button id="btnRemoveCyl" title="Remover cilindro" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-rose-600/80 active:scale-95 text-white font-bold text-lg flex items-center justify-center transition-colors border border-slate-700">
+                            −
+                        </button>
+                        <span id="cylCountDisplay" class="font-mono text-xl font-bold text-sky-400 w-7 text-center">4</span>
+                        <button id="btnAddCyl" title="Adicionar cilindro" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-emerald-600/80 active:scale-95 text-white font-bold text-lg flex items-center justify-center transition-colors border border-slate-700">
+                            +
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Presets Rápidos -->
+                <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1 w-full sm:w-auto">Presets:</span>
+                    <button data-preset="3" class="preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95">
+                        3 Cil. (1-3-2)
+                    </button>
+                    <button data-preset="4" class="preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600/20 text-sky-300 border border-sky-500/50 transition-all active:scale-95">
+                        4 Cil. (1-3-4-2)
+                    </button>
+                    <button data-preset="6" class="preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95">
+                        6 Cil. (1-5-3-6-2-4)
+                    </button>
+                </div>
+
+                <!-- Ordem de Ignição Editável -->
+                <div class="lg:col-span-4 flex flex-col gap-1">
+                    <div class="flex items-center justify-between">
+                        <label for="firingOrderInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Ordem de Ignição
+                        </label>
+                        <span id="firingOrderStatus" class="text-[11px] font-medium text-emerald-400">Válida</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="firingOrderInput" type="text" value="1-3-4-2" class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl px-3 py-2 font-mono text-sm font-bold text-white outline-none transition-colors" placeholder="Ex: 1-3-4-2">
+                        <button id="btnApplyOrder" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-colors shrink-0 active:scale-95">
+                            Aplicar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Linha 2: Controles de Simulação (Play/Pause, RPM e Slider Manual de Ângulo) -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-3 border-t border-slate-800/80">
+                <!-- Play/Pause e Reset -->
+                <div class="md:col-span-3 flex items-center gap-2">
+                    <button id="btnPlayPause" class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all active:scale-95 shadow-lg shadow-emerald-900/30">
+                        <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                        </svg>
+                        <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <span id="playPauseLabel">Pausar</span>
+                    </button>
+                    <button id="btnResetAngle" title="Zerar ângulo (0°)" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Slider de RPM (Velocidade da animação) -->
+                <div class="md:col-span-4 flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-400">Velocidade (RPM Visual)</span>
+                        <span id="rpmDisplay" class="font-mono font-bold text-amber-400">120 RPM</span>
+                    </div>
+                    <input id="rpmSlider" type="range" min="10" max="400" step="10" value="120" class="w-full">
+                </div>
+
+                <!-- Slider Manual de Ângulo (0° a 720°) -->
+                <div class="md:col-span-5 flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-400">Ângulo da Cambota (0°–720°)</span>
+                        <span id="angleDisplay" class="font-mono font-bold text-sky-400">0°</span>
+                    </div>
+                    <input id="angleSlider" type="range" min="0" max="720" step="1" value="0" class="w-full">
+                </div>
+            </div>
+        </section>
+
+        <!-- Painel de Métricas Didático -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Métrica 1: Intervalo entre ignições -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+                <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Intervalo (Δα = 720°/n)</span>
+                <div class="mt-1.5 flex items-baseline gap-1.5">
+                    <span id="metricInterval" class="font-mono text-2xl sm:text-3xl font-extrabold text-white">180°</span>
+                    <span class="text-xs text-slate-400">entre ignições</span>
+                </div>
+            </div>
+
+            <!-- Métrica 2: Sobreposição ou Intervalo Vazio -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+                <span id="metricOverlapTitle" class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Sobreposição / Folga</span>
+                <div class="mt-1.5 flex items-baseline gap-2">
+                    <span id="metricOverlapValue" class="font-mono text-2xl sm:text-3xl font-extrabold text-sky-400">0°</span>
+                    <span id="metricOverlapBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                        Contínuo
+                    </span>
+                </div>
+            </div>
+
+            <!-- Métrica 3: Cilindros Ativos -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+                <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Cilindros Ativos</span>
+                <div class="mt-1.5 flex items-baseline gap-1.5">
+                    <span id="metricActiveCyls" class="font-mono text-2xl sm:text-3xl font-extrabold text-white">4</span>
+                    <span id="metricCrankTurns" class="text-xs text-slate-400">em 2 voltas (720°)</span>
+                </div>
+            </div>
+
+            <!-- Métrica 4: Em Combustão Agora -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+                <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Em Combustão Agora</span>
+                <div class="mt-1.5 flex items-center gap-2 min-h-[36px]">
+                    <span id="metricFiringNow" class="font-mono text-xl sm:text-2xl font-extrabold text-red-400">Cil. 1</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Área 1: Visualização Animada dos Cilindros (Canvas) -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Corte Animado do Motor
+                </h2>
+                <div class="text-xs text-slate-400 flex items-center gap-3">
+                    <span>Seta <strong class="text-emerald-400">↑</strong> = Subindo</span>
+                    <span>Seta <strong class="text-amber-400">↓</strong> = Descendo</span>
+                    <span id="currentRevolutionText" class="font-mono text-sky-400 font-semibold bg-slate-950 px-2 py-0.5 rounded-md border border-slate-800">
+                        1ª Volta (0°–360°)
+                    </span>
+                </div>
+            </div>
+
+            <!-- Container do Canvas Responsivo -->
+            <div id="canvasContainer" class="w-full h-[300px] sm:h-[340px] bg-slate-950 rounded-xl border border-slate-800/90 overflow-hidden relative">
+                <canvas id="engineCanvas" class="w-full h-full block"></canvas>
+            </div>
+        </section>
+
+        <!-- Área 2: Tabela de Ciclos / Diagrama de Gantt (0° a 720°) -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-white">
+                        Tabela de Ciclos (0° a 720°) — Estilo Brunetti
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Clique ou arraste sobre o diagrama para posicionar o ângulo do virabrequim manualmente.
+                    </p>
+                </div>
+                <div id="overlapLegend" class="flex flex-wrap items-center gap-3 text-[11px] font-medium">
+                    <!-- Preenchido dinamicamente -->
+                </div>
+            </div>
+
+            <div class="overflow-x-auto pb-2">
+                <div id="ganttWrapper" class="min-w-[680px] select-none">
+                    <!-- Régua de Ângulos (0° a 720°) -->
+                    <div class="flex items-center mb-1.5">
+                        <div class="w-16 shrink-0 text-[11px] font-semibold text-slate-400 text-center">Cil.</div>
+                        <div class="flex-1 relative h-5 font-mono text-[10px] sm:text-[11px] text-slate-400">
+                            <span class="absolute left-0">0°</span>
+                            <span class="absolute left-[12.5%] -translate-x-1/2 hidden sm:inline">90°</span>
+                            <span class="absolute left-[25%] -translate-x-1/2">180°</span>
+                            <span class="absolute left-[37.5%] -translate-x-1/2 hidden sm:inline">270°</span>
+                            <span class="absolute left-[50%] -translate-x-1/2 text-slate-200 font-bold">360°</span>
+                            <span class="absolute left-[62.5%] -translate-x-1/2 hidden sm:inline">450°</span>
+                            <span class="absolute left-[75%] -translate-x-1/2">540°</span>
+                            <span class="absolute left-[87.5%] -translate-x-1/2 hidden sm:inline">630°</span>
+                            <span class="absolute right-0">720°</span>
+                        </div>
+                    </div>
+
+                    <!-- Corpo das Linhas dos Cilindros + Linha Indicadora Vertical -->
+                    <div id="ganttInteractiveArea" class="relative cursor-ew-resize bg-slate-950 rounded-xl border border-slate-800 p-1.5 space-y-1.5">
+                        <!-- Linhas geradas via JS -->
+                        <div id="ganttRows" class="space-y-1.5"></div>
+
+                        <!-- Faixa extra de Sobreposição / Intervalo Vazio de Combustão -->
+                        <div class="flex items-center pt-1 border-t border-slate-800/80">
+                            <div class="w-16 shrink-0 text-[10px] font-bold text-slate-400 text-center leading-tight pr-1">
+                                Torque /<br>Ignição
+                            </div>
+                            <div id="ganttPowerTrack" class="flex-1 relative h-6 bg-slate-900 rounded-md overflow-hidden border border-slate-800">
+                                <!-- Segmentos preenchidos via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Linha Vertical Indicadora do Ângulo Atual -->
+                        <div id="ganttPlayhead" class="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-sky-400 shadow-[0_0_10px_#38bdf8] z-20" style="left: 64px;">
+                            <div class="w-3 h-3 -ml-[5px] -mt-1.5 rounded-full bg-sky-400 border-2 border-slate-950 shadow"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rodapé -->
+        <footer class="text-center text-xs text-slate-500 pb-2">
+            Simulação didática de motor 4 tempos (720°). Convenção de fases por cilindro: Combustão/Expansão (0°–180°), Escape (180°–360°), Admissão (360°–540°), Compressão (540°–720°).
+        </footer>
+    </div>
+
+    <!-- Lógica Completa da Aplicação -->
+    <script>
+        /**
+         * ESTADO GLOBAL DA SIMULAÇÃO
+         */
+        const DEFAULT_ORDERS = {
+            1: [1],
+            2: [1, 2],
+            3: [1, 3, 2],
+            4: [1, 3, 4, 2],
+            5: [1, 2, 4, 5, 3],
+            6: [1, 5, 3, 6, 2, 4],
+            7: [1, 3, 5, 7, 2, 4, 6],
+            8: [1, 8, 4, 3, 6, 5, 7, 2]
+        };
+
+        const PHASES = [
+            { id: 'power',       name: 'Combustão',  short: 'Comb.', color: '#ef4444', bgClass: 'bg-red-500/85',    glow: 'rgba(239,68,68,0.6)',  start: 0,   end: 180 },
+            { id: 'exhaust',     name: 'Escape',     short: 'Esc.',  color: '#64748b', bgClass: 'bg-slate-500/85',  glow: 'rgba(100,116,139,0.4)', start: 180, end: 360 },
+            { id: 'intake',      name: 'Admissão',   short: 'Adm.',  color: '#3b82f6', bgClass: 'bg-blue-500/85',   glow: 'rgba(59,130,246,0.5)', start: 360, end: 540 },
+            { id: 'compression', name: 'Compressão', short: 'Comp.', color: '#f59e0b', bgClass: 'bg-amber-500/85',  glow: 'rgba(245,158,11,0.5)', start: 540, end: 720 }
+        ];
+
+        const state = {
+            numCylinders: 4,
+            firingOrder: [1, 3, 4, 2],
+            crankAngle: 0,       // 0 a 720 graus
+            isPlaying: true,
+            rpm: 120,            // RPM visual
+            lastTimestamp: 0,
+            isDraggingGantt: false
+        };
+
+        /**
+         * REFERÊNCIAS DO DOM
+         */
+        const dom = {
+            cylCountDisplay: document.getElementById('cylCountDisplay'),
+            btnRemoveCyl: document.getElementById('btnRemoveCyl'),
+            btnAddCyl: document.getElementById('btnAddCyl'),
+            presetBtns: document.querySelectorAll('.preset-btn'),
+            firingOrderInput: document.getElementById('firingOrderInput'),
+            firingOrderStatus: document.getElementById('firingOrderStatus'),
+            btnApplyOrder: document.getElementById('btnApplyOrder'),
+            btnPlayPause: document.getElementById('btnPlayPause'),
+            iconPlay: document.getElementById('iconPlay'),
+            iconPause: document.getElementById('iconPause'),
+            playPauseLabel: document.getElementById('playPauseLabel'),
+            btnResetAngle: document.getElementById('btnResetAngle'),
+            rpmSlider: document.getElementById('rpmSlider'),
+            rpmDisplay: document.getElementById('rpmDisplay'),
+            angleSlider: document.getElementById('angleSlider'),
+            angleDisplay: document.getElementById('angleDisplay'),
+            currentRevolutionText: document.getElementById('currentRevolutionText'),
+            // Métricas
+            metricInterval: document.getElementById('metricInterval'),
+            metricOverlapTitle: document.getElementById('metricOverlapTitle'),
+            metricOverlapValue: document.getElementById('metricOverlapValue'),
+            metricOverlapBadge: document.getElementById('metricOverlapBadge'),
+            metricActiveCyls: document.getElementById('metricActiveCyls'),
+            metricFiringNow: document.getElementById('metricFiringNow'),
+            // Canvas
+            canvasContainer: document.getElementById('canvasContainer'),
+            canvas: document.getElementById('engineCanvas'),
+            // Gantt
+            ganttInteractiveArea: document.getElementById('ganttInteractiveArea'),
+            ganttRows: document.getElementById('ganttRows'),
+            ganttPowerTrack: document.getElementById('ganttPowerTrack'),
+            ganttPlayhead: document.getElementById('ganttPlayhead'),
+            overlapLegend: document.getElementById('overlapLegend')
+        };
+
+        const ctx = dom.canvas.getContext('2d');
+
+        /**
+         * UTILITÁRIOS DE CÁLCULO DO CICLO
+         */
+        function normalizeAngle(deg) {
+            return ((deg % 720) + 720) % 720;
+        }
+
+        function getFiringInterval() {
+            return 720 / state.numCylinders;
+        }
+
+        // Retorna o ângulo inicial da Combustão (0°–720°) para um cilindro (1-indexed)
+        function getCylinderTdcOffset(cylNumber) {
+            const idx = state.firingOrder.indexOf(cylNumber);
+            if (idx === -1) return 0;
+            return idx * getFiringInterval();
+        }
+
+        // Retorna o ângulo local (0°–720°) dentro do ciclo daquele cilindro
+        function getLocalCycleAngle(cylNumber, globalAngle) {
+            const offset = getCylinderTdcOffset(cylNumber);
+            return normalizeAngle(globalAngle - offset);
+        }
+
+        // Retorna o objeto da fase atual para um ângulo local (0°–720°)
+        function getPhaseFromLocalAngle(localAngle) {
+            if (localAngle < 180) return PHASES[0]; // Combustão
+            if (localAngle < 360) return PHASES[1]; // Escape
+            if (localAngle < 540) return PHASES[2]; // Admissão
+            return PHASES[3];                       // Compressão
+        }
+
+        /**
+         * VALIDAÇÃO E ATUALIZAÇÃO DE ORDEM DE IGNIÇÃO
+         */
+        function validateAndApplyFiringOrder(rawStr) {
+            const nums = rawStr
+                .split(/[\s,\-]+/)
+                .map(s => parseInt(s.trim(), 10))
+                .filter(n => !isNaN(n));
+
+            if (nums.length !== state.numCylinders) {
+                setOrderStatus(`Esperado ${state.numCylinders} números`, false);
+                return false;
+            }
+
+            const sorted = [...nums].sort((a, b) => a - b);
+            for (let i = 0; i < state.numCylinders; i++) {
+                if (sorted[i] !== i + 1) {
+                    setOrderStatus(`Use de 1 a ${state.numCylinders} sem repetir`, false);
+                    return false;
+                }
+            }
+
+            state.firingOrder = nums;
+            dom.firingOrderInput.value = nums.join('-');
+            setOrderStatus('Válida', true);
+            rebuildUI();
+            return true;
+        }
+
+        function setOrderStatus(text, isValid) {
+            dom.firingOrderStatus.textContent = text;
+            dom.firingOrderStatus.className = isValid
+                ? 'text-[11px] font-medium text-emerald-400'
+                : 'text-[11px] font-medium text-rose-400';
+        }
+
+        function setCylinderCount(count) {
+            const clamped = Math.max(1, Math.min(8, count));
+            state.numCylinders = clamped;
+            state.firingOrder = [...DEFAULT_ORDERS[clamped]];
+            dom.cylCountDisplay.textContent = clamped;
+            dom.firingOrderInput.value = state.firingOrder.join('-');
+            setOrderStatus('Válida', true);
+            updatePresetHighlight();
+            rebuildUI();
+        }
+
+        function updatePresetHighlight() {
+            dom.presetBtns.forEach(btn => {
+                const p = parseInt(btn.dataset.preset, 10);
+                if (p === state.numCylinders) {
+                    btn.className = 'preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600/25 text-sky-300 border border-sky-500/60 transition-all active:scale-95';
+                } else {
+                    btn.className = 'preset-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95';
+                }
+            });
+        }
+
+        /**
+         * ATUALIZAÇÃO DAS MÉTRICAS DIDÁTICAS
+         */
+        function updateStaticMetrics() {
+            const n = state.numCylinders;
+            const interval = 720 / n;
+            const diff = 180 - interval;
+
+            dom.metricInterval.textContent = `${Number.isInteger(interval) ? interval : interval.toFixed(1)}°`;
+            dom.metricActiveCyls.textContent = n;
+
+            const absDiff = Math.abs(diff);
+            const diffStr = `${Number.isInteger(absDiff) ? absDiff : absDiff.toFixed(1)}°`;
+
+            if (diff > 0.01) {
+                dom.metricOverlapTitle.textContent = 'Sobreposição de Combustão';
+                dom.metricOverlapValue.textContent = `+${diffStr}`;
+                dom.metricOverlapValue.className = 'font-mono text-2xl sm:text-3xl font-extrabold text-emerald-400';
+                dom.metricOverlapBadge.textContent = 'Força Contínua';
+                dom.metricOverlapBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            } else if (diff < -0.01) {
+                dom.metricOverlapTitle.textContent = 'Intervalo Vazio (Sem Comb.)';
+                dom.metricOverlapValue.textContent = `-${diffStr}`;
+                dom.metricOverlapValue.className = 'font-mono text-2xl sm:text-3xl font-extrabold text-amber-400';
+                dom.metricOverlapBadge.textContent = 'Pulsos Espaçados';
+                dom.metricOverlapBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            } else {
+                dom.metricOverlapTitle.textContent = 'Sobreposição / Folga';
+                dom.metricOverlapValue.textContent = '0°';
+                dom.metricOverlapValue.className = 'font-mono text-2xl sm:text-3xl font-extrabold text-sky-400';
+                dom.metricOverlapBadge.textContent = 'Exato (180°)';
+                dom.metricOverlapBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30';
+            }
+        }
+
+        function updateDynamicMetrics() {
+            const angleInt = Math.round(state.crankAngle);
+            dom.angleDisplay.textContent = `${angleInt}°`;
+            dom.angleSlider.value = state.crankAngle;
+
+            dom.currentRevolutionText.textContent = state.crankAngle < 360
+                ? '1ª Volta (0°–360°)'
+                : '2ª Volta (360°–720°)';
+
+            const firing = [];
+            for (let c = 1; c <= state.numCylinders; c++) {
+                const local = getLocalCycleAngle(c, state.crankAngle);
+                if (local < 180) firing.push(`Cil. ${c}`);
+            }
+
+            if (firing.length === 0) {
+                dom.metricFiringNow.textContent = 'Nenhum (Vazio)';
+                dom.metricFiringNow.className = 'font-mono text-lg sm:text-xl font-bold text-amber-400';
+            } else {
+                dom.metricFiringNow.textContent = firing.join(' + ');
+                dom.metricFiringNow.className = 'font-mono text-lg sm:text-xl font-extrabold text-red-400';
+            }
+        }
+
+        /**
+         * CONSTRUÇÃO DA TABELA DE CICLOS / DIAGRAMA DE GANTT (0°–720°)
+         */
+        function buildGanttChart() {
+            dom.ganttRows.innerHTML = '';
+
+            for (let c = 1; c <= state.numCylinders; c++) {
+                const offset = getCylinderTdcOffset(c);
+                const row = document.createElement('div');
+                row.className = 'flex items-center';
+
+                // Label do Cilindro
+                const label = document.createElement('div');
+                label.className = 'w-16 shrink-0 flex items-center justify-center gap-1 pr-1';
+                label.innerHTML = `
+                    <span class="font-mono text-xs font-bold text-white bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md">
+                        C${c}
+                    </span>
+                `;
+                row.appendChild(label);
+
+                // Trilha de 0° a 720°
+                const track = document.createElement('div');
+                track.className = 'flex-1 relative h-8 bg-slate-900/90 rounded-md overflow-hidden border border-slate-800';
+
+                // Desenha os 4 segmentos de 180° (considerando wrap-around em 720°)
+                PHASES.forEach(phase => {
+                    const start = normalizeAngle(offset + phase.start);
+                    const end = start + 180;
+
+                    if (end <= 720) {
+                        track.appendChild(createPhaseBar(phase, start, 180));
+                    } else {
+                        const part1 = 720 - start;
+                        const part2 = end - 720;
+                        if (part1 > 0.1) track.appendChild(createPhaseBar(phase, start, part1));
+                        if (part2 > 0.1) track.appendChild(createPhaseBar(phase, 0, part2));
+                    }
+                });
+
+                // Linhas guias de 180°, 360°, 540°
+                [180, 360, 540].forEach(deg => {
+                    const guide = document.createElement('div');
+                    guide.className = deg === 360
+                        ? 'pointer-events-none absolute top-0 bottom-0 w-px bg-slate-600/70'
+                        : 'pointer-events-none absolute top-0 bottom-0 w-px bg-slate-700/40';
+                    guide.style.left = `${(deg / 720) * 100}%`;
+                    track.appendChild(guide);
+                });
+
+                row.appendChild(track);
+                dom.ganttRows.appendChild(row);
+            }
+
+            buildPowerOverlapTrack();
+        }
+
+        function createPhaseBar(phase, startDeg, lengthDeg) {
+            const bar = document.createElement('div');
+            const leftPct = (startDeg / 720) * 100;
+            const widthPct = (lengthDeg / 720) * 100;
+            bar.className = `absolute top-0 bottom-0 ${phase.bgClass} flex items-center justify-center text-[10px] sm:text-[11px] font-bold text-white border-r border-slate-950/60 overflow-hidden whitespace-nowrap px-1`;
+            bar.style.left = `${leftPct}%`;
+            bar.style.width = `${widthPct}%`;
+            if (lengthDeg >= 70) {
+                bar.textContent = lengthDeg >= 120 ? phase.name : phase.short;
+            }
+            return bar;
+        }
+
+        // Constrói a faixa inferior que destaca Sobreposição de Combustão ou Intervalos Vazios
+        function buildPowerOverlapTrack() {
+            dom.ganttPowerTrack.innerHTML = '';
+            dom.overlapLegend.innerHTML = '';
+
+            // Coleta todos os pontos críticos de transição (0, 720 e inícios/fins de combustão)
+            const stepCount = 720;
+            let currentType = null;
+            let segStart = 0;
+
+            function getPowerCountAt(deg) {
+                let count = 0;
+                for (let c = 1; c <= state.numCylinders; c++) {
+                    const local = getLocalCycleAngle(c, deg);
+                    if (local < 180) count++;
+                }
+                return count;
+            }
+
+            let hasOverlap = false;
+            let hasGap = false;
+
+            for (let deg = 0; deg <= stepCount; deg++) {
+                const count = deg < stepCount ? getPowerCountAt(deg + 0.5) : -1;
+                if (count !== currentType) {
+                    if (currentType !== null) {
+                        const length = deg - segStart;
+                        const seg = document.createElement('div');
+                        seg.style.left = `${(segStart / 720) * 100}%`;
+                        seg.style.width = `${(length / 720) * 100}%`;
+                        seg.className = 'absolute top-0 bottom-0 flex items-center justify-center text-[9px] font-bold overflow-hidden whitespace-nowrap border-r border-slate-950/50';
+
+                        if (currentType === 0) {
+                            hasGap = true;
+                            seg.classList.add('bg-amber-500/25', 'text-amber-300');
+                            if (length >= 45) seg.textContent = 'Vazio';
+                        } else if (currentType === 1) {
+                            seg.classList.add('bg-red-500/50', 'text-red-100');
+                            if (length >= 50) seg.textContent = '1x Comb.';
+                        } else {
+                            hasOverlap = true;
+                            seg.classList.add('bg-emerald-500/65', 'text-white');
+                            if (length >= 40) seg.textContent = `${currentType}x Sobrep.`;
+                        }
+                        dom.ganttPowerTrack.appendChild(seg);
+                    }
+                    currentType = count;
+                    segStart = deg;
+                }
+            }
+
+            // Atualiza legenda contextual
+            if (hasOverlap) {
+                dom.overlapLegend.innerHTML = `
+                    <span class="flex items-center gap-1 text-emerald-400">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/80 inline-block"></span>
+                        Sobreposição (2+ cil. em combustão)
+                    </span>
+                `;
+            } else if (hasGap) {
+                dom.overlapLegend.innerHTML = `
+                    <span class="flex items-center gap-1 text-amber-400">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-amber-500/50 inline-block"></span>
+                        Intervalo vazio (sem combustão)
+                    </span>
+                `;
+            } else {
+                dom.overlapLegend.innerHTML = `
+                    <span class="flex items-center gap-1 text-sky-400">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-red-500/60 inline-block"></span>
+                        Entrega contínua (180° exatos)
+                    </span>
+                `;
+            }
+        }
+
+        function updateGanttPlayhead() {
+            const areaWidth = dom.ganttInteractiveArea.clientWidth;
+            const labelOffset = 64 + 6; // w-16 (64px) + padding esquerdo (6px)
+            const paddingRight = 6;
+            const trackWidth = Math.max(0, areaWidth - labelOffset - paddingRight);
+            const x = labelOffset + (state.crankAngle / 720) * trackWidth;
+            dom.ganttPlayhead.style.left = `${x}px`;
+        }
+
+        /**
+         * RENDERIZAÇÃO ANIMADA DOS CILINDROS NO CANVAS
+         */
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = dom.canvasContainer.getBoundingClientRect();
+            dom.canvas.width = rect.width * dpr;
+            dom.canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function drawEngine() {
+            const width = dom.canvasContainer.clientWidth;
+            const height = dom.canvasContainer.clientHeight;
+            ctx.clearRect(0, 0, width, height);
+
+            const n = state.numCylinders;
+            const cellWidth = width / n;
+
+            // Dimensões proporcionais ao tamanho da tela e número de cilindros
+            const cylWidth = Math.min(82, Math.max(36, cellWidth * 0.62));
+            const topY = 44;
+            const chamberMaxH = height * 0.42;
+            const crankRadius = Math.min(34, Math.max(18, chamberMaxH * 0.27));
+            const stroke = crankRadius * 2;
+            const pistonH = Math.min(30, Math.max(18, cylWidth * 0.42));
+            const rodLength = crankRadius * 2.45;
+            const clearanceH = Math.max(14, chamberMaxH - stroke);
+            const crankCenterY = topY + clearanceH + crankRadius + pistonH / 2 + rodLength;
+
+            // Linha do eixo do virabrequim atravessando o motor
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(16, crankCenterY);
+            ctx.lineTo(width - 16, crankCenterY);
+            ctx.stroke();
+
+            for (let i = 0; i < n; i++) {
+                const cylNum = i + 1;
+                const cx = cellWidth * i + cellWidth / 2;
+                const localAngle = getLocalCycleAngle(cylNum, state.crankAngle);
+                const phase = getPhaseFromLocalAngle(localAngle);
+
+                // Cinemática real simplificada: localAngle 0° = PMS (topo)
+                const rad = (localAngle * Math.PI) / 180;
+                // Moente do virabrequim (gira no sentido horário)
+                const pinX = cx + Math.sin(rad) * crankRadius;
+                const pinY = crankCenterY - Math.cos(rad) * crankRadius;
+
+                // Posição vertical do pino do pistão
+                const dy = Math.sqrt(Math.max(0, rodLength * rodLength - (pinX - cx) * (pinX - cx)));
+                const pistonPinY = pinY - dy;
+                const pistonTopY = pistonPinY - pistonH * 0.45;
+
+                // Sentido do movimento: sin(rad) > 0 => descendo (0°–180°, 360°–540°)
+                const isMovingDown = Math.sin(rad) >= 0;
+
+                // 1. Câmara de combustão (fundo colorido conforme a fase)
+                const chamberH = Math.max(4, pistonTopY - topY);
+                const grad = ctx.createLinearGradient(cx, topY, cx, pistonTopY);
+
+                if (phase.id === 'power') {
+                    // Brilho mais intenso no início da combustão
+                    const intensity = Math.max(0.25, 1 - localAngle / 180);
+                    grad.addColorStop(0, `rgba(239, 68, 68, ${0.45 + intensity * 0.5})`);
+                    grad.addColorStop(1, `rgba(249, 115, 22, ${0.2 + intensity * 0.4})`);
+                } else if (phase.id === 'intake') {
+                    grad.addColorStop(0, 'rgba(59, 130, 246, 0.72)');
+                    grad.addColorStop(1, 'rgba(37, 99, 235, 0.25)');
+                } else if (phase.id === 'compression') {
+                    const comp = (localAngle - 540) / 180;
+                    grad.addColorStop(0, `rgba(245, 158, 11, ${0.35 + comp * 0.55})`);
+                    grad.addColorStop(1, `rgba(217, 119, 6, ${0.2 + comp * 0.4})`);
+                } else {
+                    grad.addColorStop(0, 'rgba(100, 116, 139, 0.6)');
+                    grad.addColorStop(1, 'rgba(71, 85, 105, 0.25)');
+                }
+
+                ctx.fillStyle = grad;
+                ctx.fillRect(cx - cylWidth / 2, topY, cylWidth, chamberH);
+
+                // 2. Paredes do cilindro (bloco em corte)
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(cx - cylWidth / 2, topY + stroke + clearanceH + pistonH + 10);
+                ctx.lineTo(cx - cylWidth / 2, topY);
+                ctx.lineTo(cx + cylWidth / 2, topY);
+                ctx.lineTo(cx + cylWidth / 2, topY + stroke + clearanceH + pistonH + 10);
+                ctx.stroke();
+
+                // 3. Válvulas (Admissão à esquerda, Escape à direita)
+                const intakeOpen = phase.id === 'intake' ? Math.sin(((localAngle - 360) / 180) * Math.PI) * 6 : 0;
+                const exhaustOpen = phase.id === 'exhaust' ? Math.sin(((localAngle - 180) / 180) * Math.PI) * 6 : 0;
+
+                // Válvula de Admissão (azul quando aberta)
+                ctx.fillStyle = intakeOpen > 0.5 ? '#60a5fa' : '#94a3b8';
+                ctx.fillRect(cx - cylWidth * 0.28 - 2, topY - 12 + intakeOpen, 4, 12);
+                ctx.beginPath();
+                ctx.moveTo(cx - cylWidth * 0.28 - 7, topY + intakeOpen);
+                ctx.lineTo(cx - cylWidth * 0.28 + 7, topY + intakeOpen);
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = intakeOpen > 0.5 ? '#60a5fa' : '#cbd5e1';
+                ctx.stroke();
+
+                // Válvula de Escape (cinza/branco quando aberta)
+                ctx.fillStyle = exhaustOpen > 0.5 ? '#e2e8f0' : '#94a3b8';
+                ctx.fillRect(cx + cylWidth * 0.28 - 2, topY - 12 + exhaustOpen, 4, 12);
+                ctx.beginPath();
+                ctx.moveTo(cx + cylWidth * 0.28 - 7, topY + exhaustOpen);
+                ctx.lineTo(cx + cylWidth * 0.28 + 7, topY + exhaustOpen);
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = exhaustOpen > 0.5 ? '#f8fafc' : '#cbd5e1';
+                ctx.stroke();
+
+                // 4. Vela de Ignição + Efeito de Faísca/Chama no início da Combustão
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(cx - 2.5, topY - 14, 5, 14);
+                if (phase.id === 'power' && localAngle < 42) {
+                    const sparkAlpha = 1 - localAngle / 42;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(cx, topY + 6, 8 + (1 - sparkAlpha) * 14, 0, Math.PI * 2);
+                    const sGrad = ctx.createRadialGradient(cx, topY + 6, 1, cx, topY + 6, 18);
+                    sGrad.addColorStop(0, `rgba(255, 255, 220, ${sparkAlpha})`);
+                    sGrad.addColorStop(0.5, `rgba(251, 146, 60, ${sparkAlpha * 0.8})`);
+                    sGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                    ctx.fillStyle = sGrad;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 5. Biela (ligando pino do pistão ao moente)
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = Math.max(4, cylWidth * 0.11);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(cx, pistonPinY);
+                ctx.lineTo(pinX, pinY);
+                ctx.stroke();
+
+                // 6. Círculo guia da cambota + braço do moente
+                ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(cx, crankCenterY, crankRadius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#64748b';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(cx, crankCenterY);
+                ctx.lineTo(pinX, pinY);
+                ctx.stroke();
+
+                // Centro da cambota e pino do moente
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, crankCenterY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = phase.color;
+                ctx.beginPath();
+                ctx.arc(pinX, pinY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 7. Pistão
+                const pGrad = ctx.createLinearGradient(cx - cylWidth / 2, pistonTopY, cx + cylWidth / 2, pistonTopY);
+                pGrad.addColorStop(0, '#64748b');
+                pGrad.addColorStop(0.5, '#cbd5e1');
+                pGrad.addColorStop(1, '#475569');
+                ctx.fillStyle = pGrad;
+                ctx.beginPath();
+                ctx.roundRect(cx - cylWidth / 2 + 2, pistonTopY, cylWidth - 4, pistonH, 4);
+                ctx.fill();
+
+                // Anéis de vedação do pistão
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(cx - cylWidth / 2 + 3, pistonTopY + 5);
+                ctx.lineTo(cx + cylWidth / 2 - 3, pistonTopY + 5);
+                ctx.moveTo(cx - cylWidth / 2 + 3, pistonTopY + 9);
+                ctx.lineTo(cx + cylWidth / 2 - 3, pistonTopY + 9);
+                ctx.stroke();
+
+                // Pino do pistão
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(cx, pistonPinY, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 8. Cabeçalho do Cilindro (Número + Seta Sobe/Desce)
+                ctx.font = 'bold 13px Inter, sans-serif';
+                ctx.fillStyle = '#f8fafc';
+                ctx.textAlign = 'center';
+                const arrow = isMovingDown ? '↓' : '↑';
+                ctx.fillText(`C${cylNum}`, cx - 8, 22);
+                ctx.fillStyle = isMovingDown ? '#fbbf24' : '#34d399';
+                ctx.fillText(arrow, cx + 10, 22);
+
+                // 9. Rótulo da Fase na base de cada cilindro
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.fillStyle = phase.color;
+                ctx.fillText(cellWidth < 78 ? phase.short.toUpperCase() : phase.name.toUpperCase(), cx, height - 16);
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.fillStyle = '#64748b';
+                ctx.fillText(`${Math.round(localAngle)}°`, cx, height - 4);
+            }
+        }
+
+        /**
+         * RECONSTRUÇÃO COMPLETA AO ALTERAR CILINDROS OU ORDEM
+         */
+        function rebuildUI() {
+            updateStaticMetrics();
+            buildGanttChart();
+            updateGanttPlayhead();
+            updateDynamicMetrics();
+            drawEngine();
+        }
+
+        /**
+         * LOOP PRINCIPAL DE ANIMAÇÃO
+         */
+        function animate(timestamp) {
+            if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+            const dt = (timestamp - state.lastTimestamp) / 1000;
+            state.lastTimestamp = timestamp;
+
+            if (state.isPlaying && !state.isDraggingGantt) {
+                // 1 RPM = 6 graus por segundo na cambota
+                const degPerSec = state.rpm * 6;
+                state.crankAngle = normalizeAngle(state.crankAngle + degPerSec * dt);
+                updateDynamicMetrics();
+                updateGanttPlayhead();
+                drawEngine();
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        /**
+         * EVENT LISTENERS
+         */
+        dom.btnAddCyl.addEventListener('click', () => setCylinderCount(state.numCylinders + 1));
+        dom.btnRemoveCyl.addEventListener('click', () => setCylinderCount(state.numCylinders - 1));
+
+        dom.presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                setCylinderCount(parseInt(btn.dataset.preset, 10));
+            });
+        });
+
+        dom.btnApplyOrder.addEventListener('click', () => {
+            validateAndApplyFiringOrder(dom.firingOrderInput.value);
+        });
+
+        dom.firingOrderInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                validateAndApplyFiringOrder(dom.firingOrderInput.value);
+            }
+        });
+
+        dom.btnPlayPause.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            dom.iconPlay.classList.toggle('hidden', state.isPlaying);
+            dom.iconPause.classList.toggle('hidden', !state.isPlaying);
+            dom.playPauseLabel.textContent = state.isPlaying ? 'Pausar' : 'Play';
+            dom.btnPlayPause.className = state.isPlaying
+                ? 'flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all active:scale-95 shadow-lg shadow-emerald-900/30'
+                : 'flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition-all active:scale-95 shadow-lg shadow-sky-900/30';
+        });
+
+        dom.btnResetAngle.addEventListener('click', () => {
+            state.crankAngle = 0;
+            updateDynamicMetrics();
+            updateGanttPlayhead();
+            drawEngine();
+        });
+
+        dom.rpmSlider.addEventListener('input', (e) => {
+            state.rpm = parseInt(e.target.value, 10);
+            dom.rpmDisplay.textContent = `${state.rpm} RPM`;
+        });
+
+        dom.angleSlider.addEventListener('input', (e) => {
+            state.crankAngle = parseFloat(e.target.value);
+            updateDynamicMetrics();
+            updateGanttPlayhead();
+            drawEngine();
+        });
+
+        // Interação de arrastar / clicar na Tabela de Gantt
+        function setAngleFromGanttPointer(clientX) {
+            const rect = dom.ganttInteractiveArea.getBoundingClientRect();
+            const labelOffset = 64 + 6;
+            const paddingRight = 6;
+            const trackWidth = Math.max(1, rect.width - labelOffset - paddingRight);
+            const relX = Math.max(0, Math.min(trackWidth, clientX - rect.left - labelOffset));
+            state.crankAngle = (relX / trackWidth) * 720;
+            updateDynamicMetrics();
+            updateGanttPlayhead();
+            drawEngine();
+        }
+
+        dom.ganttInteractiveArea.addEventListener('mousedown', (e) => {
+            state.isDraggingGantt = true;
+            setAngleFromGanttPointer(e.clientX);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDraggingGantt) return;
+            setAngleFromGanttPointer(e.clientX);
+        });
+        window.addEventListener('mouseup', () => {
+            state.isDraggingGantt = false;
+        });
+
+        dom.ganttInteractiveArea.addEventListener('touchstart', (e) => {
+            state.isDraggingGantt = true;
+            setAngleFromGanttPointer(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (!state.isDraggingGantt) return;
+            setAngleFromGanttPointer(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener('touchend', () => {
+            state.isDraggingGantt = false;
+        });
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            updateGanttPlayhead();
+            drawEngine();
+        });
+
+        // Inicialização
+        window.onload = function () {
+            resizeCanvas();
+            rebuildUI();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
